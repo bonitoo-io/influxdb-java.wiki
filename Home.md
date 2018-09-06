@@ -1,4 +1,4 @@
-### Improved async API
+### Improved streaming query API
 
 #### Is there a way to tell that all query chunks have arrived ?
 Yes, there is __onComplete__ action that is invoked after successfully end of stream.
