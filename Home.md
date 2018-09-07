@@ -28,6 +28,93 @@ influxDB.query(new Query("SELECT * FROM disk", "telegraf"), 10_000, (cancellable
 });
 ```
 
+#### Chunking Example
+```java
+public class ChunkingExample {
+
+    // Main thread
+    public List<Integer> executeQuery() throws InterruptedException {
+
+        InfluxDB client = null;
+
+        // Creates a countDownLatch in order to wait for the asynch process
+        CountDownLatch countDownLatch = new CountDownLatch(1);
+
+        // List to be filled
+        List<Integer> entries = new ArrayList<>();
+
+        CustomConsumer consumer = new CustomConsumer(entries, 20, countDownLatch);
+
+        QueryBuilder queryBuilder = QueryBuilder.newQuery("Select * from things").forDatabase("myDatabase");
+        Query query = queryBuilder.create();
+
+        client.query(query, 10000, consumer, consumer);
+
+        // Wait for the async thread
+        countDownLatch.await();
+
+        // return entries to the UI.
+        return entries;
+
+    }
+
+    // Asynch Consumer
+    public class CustomConsumer implements BiConsumer<InfluxDB.Cancellable, QueryResult>, Runnable {
+
+        private final List<Integer> entries;
+
+        private final int maxItems;
+
+        private final CountDownLatch countDownLatch;
+
+        public CustomConsumer(List<Integer> entries, int maxItems, CountDownLatch countDownLatch) {
+            this.entries = entries;
+            this.maxItems = maxItems;
+            this.countDownLatch = countDownLatch;
+        }
+
+        @Override
+        public void accept(InfluxDB.Cancellable cancellable, QueryResult response) {
+
+            // process the resultset
+            List<QueryResult.Result> results = response.getResults();
+            if (results != null && !results.isEmpty() && results.get(0).getSeries() != null) {
+
+                QueryResult.Series series = results.get(0).getSeries().get(0);
+
+                for (List<Object> values : series.getValues()) {
+
+                    // Assuming every value are integer
+                    Integer value = (Integer) values.get(1);
+
+                    // Silly filter. In real world the filter is more complex.
+                    if (value < 100) {
+                        continue;
+                    }
+
+                    entries.add(value);
+
+                    // we got the max items
+                    if (entries.size() == maxItems) {
+                        
+                        // say to influx "Stop sending information" and calling the consumer
+                        cancellable.cancel();
+                        countDownLatch.countDown();
+                        return;
+                    }
+                }
+            }
+        }
+
+        // In this scenario the client says, there are no more entries from influx.
+        @Override
+        public void run() {
+            countDownLatch.countDown();
+        }
+    }
+}
+```
+
 #### How to test?
 1. Use prepared snapshot build or
 2. Build snapshot from sources
