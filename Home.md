@@ -169,3 +169,61 @@ mvn clean install -DskipTests
    <scope>test</scope>
 </dependency>
 ```
+
+### influxdb-java-reactive
+
+[Java Reactive client for InfluxDB](https://github.com/bonitoo-io/influxdb-java-reactive)
+
+```java
+public class ChunkingExample {
+
+    // Main thread
+    public List<Integer> executeQuery() {
+
+        QueryBuilder queryBuilder = QueryBuilder.newQuery("Select * from things").forDatabase("myDatabase");
+        Query query = queryBuilder.create();
+
+        Single<List<Integer>> entries = executeQuery(query, 20);
+
+        // return entries to the UI.
+        return entries.blockingGet();
+    }
+
+    @Nonnull
+    private Single<List<Integer>> executeQuery(@Nonnull final Query query, final int maxItems) {
+
+        InfluxDBReactive influxDBReactive = null;
+
+        QueryOptions options = QueryOptions.builder().chunkSize(10_000).build();
+
+        Single<List<Integer>> listSingle = influxDBReactive
+                .query(query, options)
+                //
+                // Get first Series from first Result
+                //
+                .map(queryResult -> queryResult.getResults().get(0).getSeries().get(0))
+                //
+                // Iterate over Series Values
+                //
+                .flatMap(series -> Flowable.fromIterable(series.getValues()))
+                //
+                // Get first Value
+                //
+                .map(it -> ((Double) it.get(1)).intValue())
+                //
+                // Filter value
+                //
+                .filter(value -> value >= 100)
+                //
+                // Take first 20 values
+                //
+                .take(maxItems)
+                //
+                // Map to List
+                //
+                .toList();
+
+        return listSingle;
+    }
+}
+```
