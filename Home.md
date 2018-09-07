@@ -209,7 +209,7 @@ public class ChunkingExample {
                 //
                 // Get first Value
                 //
-                .map(it -> (Integer) it.get(1))
+                .map(values -> (Integer) values.get(1))
                 //
                 // Filter value
                 //
