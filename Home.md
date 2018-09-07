@@ -48,6 +48,18 @@ public class ChunkingExample {
         QueryBuilder queryBuilder = QueryBuilder.newQuery("Select * from things").forDatabase("myDatabase");
         Query query = queryBuilder.create();
 
+        //
+        // New method:
+        // 
+        // query(Query query, int chunkSize, BiConsumer<Cancellable, QueryResult> onNext, Runnable onComplete)
+        //
+        // onNext - the consumer to invoke for each received QueryResult; with capability to discontinue a streaming query
+        // onComplete - the onComplete to invoke for successfully end of stream
+        //
+        // Syntax with the onComplete lambda:
+        //
+        // client.query(query, 10, consumer, countDownLatch::countDown);
+        //
         client.query(query, 10000, consumer, consumer);
 
         // Wait for the async thread
